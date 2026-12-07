@@ -1,7 +1,7 @@
-const pool = require('../config/database');
+const prisma = require('../config/prisma');
 
 /**
- * Camada Model de inscrições: acesso direto à tabela registrations.
+ * Camada Model de inscrições: acesso à tabela registrations via Prisma.
  */
 const registrationModel = {
   /**
@@ -11,11 +11,10 @@ const registrationModel = {
    * @returns {Promise<boolean>} true se já existe a inscrição.
    */
   async exists(volunteerId, eventId) {
-    const [rows] = await pool.query(
-      'SELECT 1 FROM registrations WHERE volunteer_id = ? AND event_id = ?',
-      [volunteerId, eventId],
-    );
-    return rows.length > 0;
+    const total = await prisma.registration.count({
+      where: { volunteerId, eventId },
+    });
+    return total > 0;
   },
 
   /**
@@ -25,11 +24,10 @@ const registrationModel = {
    * @returns {Promise<number>} Id da inscrição criada.
    */
   async create(volunteerId, eventId) {
-    const [result] = await pool.query(
-      'INSERT INTO registrations (volunteer_id, event_id) VALUES (?, ?)',
-      [volunteerId, eventId],
-    );
-    return result.insertId;
+    const registration = await prisma.registration.create({
+      data: { volunteerId, eventId },
+    });
+    return registration.id;
   },
 
   /**
@@ -38,15 +36,18 @@ const registrationModel = {
    * @returns {Promise<Array>} Voluntários inscritos, com a data da inscrição.
    */
   async findVolunteersByEvent(eventId) {
-    const [rows] = await pool.query(
-      `SELECT v.id, v.name, v.email, v.phone, r.registered_at
-       FROM registrations r
-       JOIN volunteers v ON v.id = r.volunteer_id
-       WHERE r.event_id = ?
-       ORDER BY r.registered_at`,
-      [eventId],
-    );
-    return rows;
+    const registrations = await prisma.registration.findMany({
+      where: { eventId },
+      orderBy: { registeredAt: 'asc' },
+      include: { volunteer: true },
+    });
+    return registrations.map(({ volunteer, registeredAt }) => ({
+      id: volunteer.id,
+      name: volunteer.name,
+      email: volunteer.email,
+      phone: volunteer.phone,
+      registered_at: registeredAt,
+    }));
   },
 };
 

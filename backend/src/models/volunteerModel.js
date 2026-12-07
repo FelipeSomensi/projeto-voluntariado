@@ -1,83 +1,88 @@
-const pool = require('../config/database');
+const prisma = require('../config/prisma');
 
 /**
- * Camada Model de voluntários: acesso direto à tabela volunteers.
+ * Converte um registro do Prisma (camelCase) para o formato da API (snake_case).
+ * @param {object|null} volunteer - Voluntário retornado pelo Prisma.
+ * @returns {object|undefined} Voluntário no formato da API, ou undefined se não existir.
+ */
+function toApi(volunteer) {
+  if (!volunteer) return undefined;
+  return {
+    id: volunteer.id,
+    name: volunteer.name,
+    email: volunteer.email,
+    phone: volunteer.phone,
+    created_at: volunteer.createdAt,
+  };
+}
+
+/**
+ * Camada Model de voluntários: acesso ao banco via Prisma.
  */
 const volunteerModel = {
   /**
-   * Lista todos os voluntários, em ordem alfabética.
+   * Lista todos os voluntários em ordem alfabética.
    * @returns {Promise<Array>} Lista de voluntários.
    */
   async findAll() {
-    const [rows] = await pool.query('SELECT * FROM volunteers ORDER BY name');
-    return rows;
+    const volunteers = await prisma.volunteer.findMany({
+      orderBy: { name: 'asc' },
+    });
+    return volunteers.map(toApi);
   },
 
   /**
    * Busca um voluntário pelo id.
    * @param {number} id - Id do voluntário.
-   * @returns {Promise<Object|undefined>} O voluntário, ou undefined.
+   * @returns {Promise<object|undefined>} O voluntário, ou undefined se não existir.
    */
   async findById(id) {
-    const [rows] = await pool.query('SELECT * FROM volunteers WHERE id = ?', [
-      id,
-    ]);
-    return rows[0];
+    return toApi(await prisma.volunteer.findUnique({ where: { id } }));
   },
 
   /**
    * Busca um voluntário pelo e-mail.
    * @param {string} email - E-mail do voluntário.
-   * @returns {Promise<Object|undefined>} O voluntário, ou undefined.
+   * @returns {Promise<object|undefined>} O voluntário, ou undefined se não existir.
    */
   async findByEmail(email) {
-    const [rows] = await pool.query(
-      'SELECT * FROM volunteers WHERE email = ?',
-      [email],
-    );
-    return rows[0];
+    return toApi(await prisma.volunteer.findUnique({ where: { email } }));
   },
 
   /**
    * Cria um voluntário.
-   * @param {Object} volunteer - Dados do voluntário.
-   * @param {string} volunteer.name - Nome.
-   * @param {string} volunteer.email - E-mail.
-   * @param {string} [volunteer.phone] - Telefone.
+   * @param {{name: string, email: string, phone?: string}} data - Dados do voluntário.
    * @returns {Promise<number>} Id do voluntário criado.
    */
   async create({ name, email, phone }) {
-    const [result] = await pool.query(
-      'INSERT INTO volunteers (name, email, phone) VALUES (?, ?, ?)',
-      [name, email, phone],
-    );
-    return result.insertId;
+    const volunteer = await prisma.volunteer.create({
+      data: { name, email, phone },
+    });
+    return volunteer.id;
   },
 
   /**
    * Atualiza um voluntário.
    * @param {number} id - Id do voluntário.
-   * @param {Object} volunteer - Novos dados (mesmos campos do create).
+   * @param {{name: string, email: string, phone?: string}} data - Novos dados.
    * @returns {Promise<boolean>} true se algum registro foi alterado.
    */
   async update(id, { name, email, phone }) {
-    const [result] = await pool.query(
-      'UPDATE volunteers SET name = ?, email = ?, phone = ? WHERE id = ?',
-      [name, email, phone, id],
-    );
-    return result.affectedRows > 0;
+    const { count } = await prisma.volunteer.updateMany({
+      where: { id },
+      data: { name, email, phone },
+    });
+    return count > 0;
   },
 
   /**
-   * Exclui um voluntário (as inscrições dele somem por ON DELETE CASCADE).
+   * Exclui um voluntário (as inscrições são removidas em cascata).
    * @param {number} id - Id do voluntário.
-   * @returns {Promise<boolean>} true se foi excluído.
+   * @returns {Promise<boolean>} true se algum registro foi excluído.
    */
   async remove(id) {
-    const [result] = await pool.query('DELETE FROM volunteers WHERE id = ?', [
-      id,
-    ]);
-    return result.affectedRows > 0;
+    const { count } = await prisma.volunteer.deleteMany({ where: { id } });
+    return count > 0;
   },
 };
 
