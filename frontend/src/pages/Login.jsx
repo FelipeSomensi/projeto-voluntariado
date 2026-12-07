@@ -34,7 +34,11 @@ function Login() {
         <div className="card-body">
           <h1 className="h4 mb-4 text-center">Voluntariado IFRS</h1>
 
-          {error && <div className="alert alert-danger">{error}</div>}
+          {error && (
+            <div className="alert alert-danger" data-testid="login-error">
+              {error}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit}>
             <div className="mb-3">
@@ -67,6 +71,7 @@ function Login() {
 
             <button
               type="submit"
+              data-testid="login-submit"
               className="btn btn-primary w-100"
               disabled={loading}
             >

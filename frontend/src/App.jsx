@@ -31,10 +31,14 @@ function App() {
         <div className="d-flex align-items-center gap-3 text-white">
           {user ? (
             <>
-              <span>
+              <span data-testid="navbar-user">
                 {user.email} ({user.role})
               </span>
-              <button className="btn btn-sm btn-light" onClick={handleLogout}>
+              <button
+                className="btn btn-sm btn-light"
+                data-testid="logout-button"
+                onClick={handleLogout}
+              >
                 Sair
               </button>
             </>

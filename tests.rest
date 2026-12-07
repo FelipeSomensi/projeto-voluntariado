@@ -1,11 +1,21 @@
+# Requisições de exemplo (extensão REST Client do VS Code).
+# Clique em "Send Request" acima de cada bloco.
+# Os tokens são capturados automaticamente: rode primeiro os logins
+# (seção AUTENTICAÇÃO); depois as rotas protegidas usam o token sozinhas.
+
 @baseURL = http://localhost:3000
+@adminToken = {{loginAdmin.response.body.token}}
+@userToken = {{loginUser.response.body.token}}
+@eventId = {{novoEvento.response.body.id}}
+@smallEventId = {{eventoPequeno.response.body.id}}
+@volunteerId = {{novoVoluntario.response.body.id}}
 
 ### ===== EVENTOS (públicos) =====
 
-### Listar eventos
+### Listar eventos (esperado: 200)
 GET {{baseURL}}/events
 
-### Buscar evento por id
+### Buscar evento por id (esperado: 200)
 GET {{baseURL}}/events/1
 
 ### Evento inexistente (esperado: 404)
@@ -13,28 +23,26 @@ GET {{baseURL}}/events/999
 
 ### ===== AUTENTICAÇÃO =====
 
-### Cadastrar novo usuário (esperado: 201)
-
+### Cadastrar novo usuário (esperado: 201, sempre com perfil user)
+# @name registro
 POST {{baseURL}}/auth/register
 Content-Type: application/json
 
 {
-  "email": "novo@ifrs.edu.br",
+  "email": "novo{{$timestamp}}@ifrs.edu.br",
   "password": "senha123"
 }
 
-### Cadastrar o mesmo e-mail de novo (esperado: 409
-
+### Cadastrar o mesmo e-mail de novo (esperado: 409)
 POST {{baseURL}}/auth/register
 Content-Type: application/json
 
 {
-  "email": "novo@ifrs.edu.br",
+  "email": "{{registro.response.body.email}}",
   "password": "senha123"
 }
 
 ### Login com senha errada (esperado: 401)
-
 POST {{baseURL}}/auth/login
 Content-Type: application/json
 
@@ -43,7 +51,16 @@ Content-Type: application/json
   "password": "errada"
 }
 
-### Login como admin (esperado: 200 + token). Copie o valor do campo token da resposta
+### Login sem senha (esperado: 400)
+POST {{baseURL}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@ifrs.edu.br"
+}
+
+### Login como ADMIN (esperado: 200 + token)
+# @name loginAdmin
 POST {{baseURL}}/auth/login
 Content-Type: application/json
 
@@ -52,7 +69,8 @@ Content-Type: application/json
   "password": "123456"
 }
 
-### Login como usuário comum (esperado: 200 + token). Copie o valor do campo token da resposta
+### Login como USUÁRIO COMUM (esperado: 200 + token)
+# @name loginUser
 POST {{baseURL}}/auth/login
 Content-Type: application/json
 
@@ -66,10 +84,13 @@ Content-Type: application/json
 ### Dashboard sem token (esperado: 401)
 GET {{baseURL}}/dashboard
 
-### Dashboard com token de usuário comum (esperado: 200)
-### Cole o token do usuario@ifrs.edu.br no lugar de {{COLE_SEU_TOKEN_AQUI}} (sem as chaves)
+### Dashboard com token inválido (esperado: 401)
 GET {{baseURL}}/dashboard
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InVzdWFyaW9AaWZycy5lZHUuYnIiLCJyb2xlIjoidXNlciIsImlhdCI6MTc5MjM0MDM1MiwiZXhwIjoxNzkyMzQzOTUyfQ.tl3QfC-mqz5tcEoWbi2hSBM_fbuRMWnQrI9ID-o1_v0
+Authorization: Bearer token.invalido.aqui
+
+### Dashboard com token de usuário comum (esperado: 200)
+GET {{baseURL}}/dashboard
+Authorization: Bearer {{userToken}}
 
 ### ===== EVENTOS (protegidos) =====
 
@@ -78,29 +99,40 @@ POST {{baseURL}}/events
 Content-Type: application/json
 
 {
-  "title": "Teste",
-  "location": "Qualquer",
+  "title": "Evento sem login",
+  "location": "Campus",
   "event_date": "2026-12-20",
-  "max_volunteers": 3
+  "max_volunteers": 5
 }
 
-### Criar evento com token de usuário comum (esperado: 403)
-### Use o token do usuario@ifrs.edu.br
+### Criar evento com token de USUÁRIO COMUM (esperado: 403)
 POST {{baseURL}}/events
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwMzA5LCJleHAiOjE3OTIzNDM5MDl9.uKqsHlg8mExfKATJ1t36xIhgYTGh6R81pYlkL532UZo
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
-  "title": "Teste",
-  "location": "Qualquer",
+  "title": "Evento de usuário comum",
+  "location": "Campus",
   "event_date": "2026-12-20",
-  "max_volunteers": 3
+  "max_volunteers": 5
 }
 
-### Criar evento com token de administrador (esperado: 201)
-### Use o token do admin@ifrs.edu.br
+### Criar evento com dados inválidos (esperado: 400)
 POST {{baseURL}}/events
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "",
+  "location": "Campus",
+  "event_date": "2026-12-20",
+  "max_volunteers": 5
+}
+
+### Criar evento como ADMIN (esperado: 201)
+# @name novoEvento
+POST {{baseURL}}/events
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -111,97 +143,140 @@ Content-Type: application/json
   "max_volunteers": 6
 }
 
-### Atualizar evento com token de administrador (esperado: 200)
-### Troque o 4 pelo id do evento criado acima e use o token do admin
-PUT {{baseURL}}/events/6
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+### Atualizar o evento criado acima (esperado: 200)
+PUT {{baseURL}}/events/{{eventId}}
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "title": "Oficina de Reciclagem (atualizado)",
+  "title": "Oficina de Reciclagem (atualizada)",
   "description": "Aprender a separar e reaproveitar materiais.",
   "location": "Campus Bento Gonçalves",
   "event_date": "2026-12-16",
   "max_volunteers": 8
 }
 
-### Excluir evento com token de administrador (esperado: 204)
-### Troque o 4 pelo id do evento criado acima e use o token do admin
-DELETE {{baseURL}}/events/6
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+### Excluir o evento criado acima (esperado: 204)
+DELETE {{baseURL}}/events/{{eventId}}
+Authorization: Bearer {{adminToken}}
 
-
-
+### Excluir de novo (esperado: 404)
+DELETE {{baseURL}}/events/{{eventId}}
+Authorization: Bearer {{adminToken}}
 
 ### ===== VOLUNTÁRIOS =====
-
-### Listar voluntários (autenticado) (esperado: 200)
-GET {{baseURL}}/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
 
 ### Listar voluntários sem token (esperado: 401)
 GET {{baseURL}}/volunteers
 
-### Criar voluntário com token de administrador (esperado: 201)
+### Listar voluntários com token de usuário comum (esperado: 200)
+GET {{baseURL}}/volunteers
+Authorization: Bearer {{userToken}}
+
+### Criar voluntário com token de USUÁRIO COMUM (esperado: 403)
 POST {{baseURL}}/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
-  "name": "Felipe Teste",
-  "email": "felipe.teste@email.com",
+  "name": "Fulano",
+  "email": "fulano@email.com"
+}
+
+### Criar voluntário como ADMIN (esperado: 201)
+# @name novoVoluntario
+POST {{baseURL}}/volunteers
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Fulano de Tal",
+  "email": "fulano{{$timestamp}}@email.com",
   "phone": "(54) 99999-0000"
 }
 
 ### Criar voluntário com e-mail repetido (esperado: 409)
 POST {{baseURL}}/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "name": "Ana Repetida",
+  "name": "Ana Souza Repetida",
   "email": "ana.souza@email.com"
 }
 
-### ===== INSCRIÇÕES =====
+### Criar voluntário com e-mail inválido (esperado: 400)
+POST {{baseURL}}/volunteers
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
-### Listar inscritos do evento 1 (esperado: 200, 3 voluntários)
+{
+  "name": "Sem Arroba",
+  "email": "semarroba.com"
+}
+
+### Atualizar o voluntário criado (esperado: 200)
+PUT {{baseURL}}/volunteers/{{volunteerId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Fulano de Tal Silva",
+  "email": "fulano{{$timestamp}}@email.com",
+  "phone": "(54) 99999-1111"
+}
+
+### Excluir o voluntário criado (esperado: 204)
+DELETE {{baseURL}}/volunteers/{{volunteerId}}
+Authorization: Bearer {{adminToken}}
+
+### ===== INSCRIÇÕES E LIMITE DE VOLUNTÁRIOS =====
+
+### Listar inscritos do evento 1 (esperado: 200)
 GET {{baseURL}}/events/1/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+Authorization: Bearer {{userToken}}
 
-### Inscrever voluntário 4 no evento 1 (esperado: 201)
-POST {{baseURL}}/events/1/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+### Criar um evento com APENAS 1 vaga (esperado: 201)
+# @name eventoPequeno
+POST {{baseURL}}/events
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
-  "volunteer_id": 4
+  "title": "Evento de 1 vaga",
+  "location": "Campus",
+  "event_date": "2026-12-22",
+  "max_volunteers": 1
 }
 
-### Inscrever o mesmo voluntário de novo (esperado: 409)
-POST {{baseURL}}/events/1/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+### Inscrever com token de USUÁRIO COMUM (esperado: 403)
+POST {{baseURL}}/events/{{smallEventId}}/volunteers
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
-{
-  "volunteer_id": 4
-}
+{ "volunteer_id": 1 }
 
-### Inscrever voluntário 5 no evento 1 (esperado: 201, completa o limite de 5)
-POST {{baseURL}}/events/1/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+### Inscrever o voluntário 1 (esperado: 201)
+POST {{baseURL}}/events/{{smallEventId}}/volunteers
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
-{
-  "volunteer_id": 5
-}
+{ "volunteer_id": 1 }
 
-### Inscrever mais um voluntário no evento 1 já lotado (esperado: 400)
-### Crie antes outro voluntário e use o id dele aqui
-POST {{baseURL}}/events/1/volunteers
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImFkbWluQGlmcnMuZWR1LmJyIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzkyMzQwNDAzLCJleHAiOjE3OTIzNDQwMDN9.2JcsAbXqYMoSKKDh9KiX6DjJvKWQh6WwSlErx-JP4Qc
+### Inscrever o voluntário 2 com o evento LOTADO (esperado: 400)
+POST {{baseURL}}/events/{{smallEventId}}/volunteers
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
-{
-  "volunteer_id": 6
-}
+{ "volunteer_id": 2 }
+
+### Inscrever voluntário inexistente (esperado: 404)
+POST {{baseURL}}/events/{{smallEventId}}/volunteers
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "volunteer_id": 999 }
+
+### Limpeza: excluir o evento de 1 vaga (esperado: 204)
+DELETE {{baseURL}}/events/{{smallEventId}}
+Authorization: Bearer {{adminToken}}
