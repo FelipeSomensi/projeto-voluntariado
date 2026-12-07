@@ -1,89 +1,109 @@
-const pool = require('../config/database');
+const prisma = require('../config/prisma');
 
 /**
- * Camada Model de eventos: acesso direto ao banco de dados.
+ * Converte um registro do Prisma (camelCase) para o formato da API (snake_case).
+ * @param {object|null} event - Evento retornado pelo Prisma.
+ * @returns {object|undefined} Evento no formato da API, ou undefined se não existir.
+ */
+function toApi(event) {
+  if (!event) return undefined;
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    event_date: event.eventDate,
+    max_volunteers: event.maxVolunteers,
+    created_at: event.createdAt,
+  };
+}
+
+/**
+ * Converte os dados recebidos da API (snake_case) para o formato do Prisma.
+ * @param {object} data - Dados do evento no formato da API.
+ * @returns {object} Dados prontos para o Prisma.
+ */
+function toPrisma({
+  title,
+  description,
+  location,
+  event_date,
+  max_volunteers,
+}) {
+  return {
+    title,
+    description,
+    location,
+    eventDate: new Date(event_date),
+    maxVolunteers: max_volunteers,
+  };
+}
+
+/**
+ * Camada Model de eventos: acesso ao banco via Prisma.
  */
 const eventModel = {
   /**
-   * Lista todos os eventos, do mais próximo para o mais distante.
+   * Lista todos os eventos, do mais próximo ao mais distante.
    * @returns {Promise<Array>} Lista de eventos.
    */
   async findAll() {
-    const [rows] = await pool.query(
-      'SELECT * FROM events ORDER BY event_date ASC',
-    );
-    return rows;
+    const events = await prisma.event.findMany({
+      orderBy: { eventDate: 'asc' },
+    });
+    return events.map(toApi);
   },
 
   /**
    * Busca um evento pelo id.
    * @param {number} id - Id do evento.
-   * @returns {Promise<Object|undefined>} O evento, ou undefined se não existir.
+   * @returns {Promise<object|undefined>} O evento, ou undefined se não existir.
    */
   async findById(id) {
-    const [rows] = await pool.query('SELECT * FROM events WHERE id = ?', [id]);
-    return rows[0];
+    return toApi(await prisma.event.findUnique({ where: { id } }));
   },
 
   /**
-   * Cria um novo evento.
-   * @param {Object} event - Dados do evento.
-   * @param {string} event.title - Título.
-   * @param {string} [event.description] - Descrição.
-   * @param {string} event.location - Local.
-   * @param {string} event.event_date - Data (AAAA-MM-DD).
-   * @param {number} event.max_volunteers - Limite de voluntários.
+   * Cria um evento.
+   * @param {object} data - Dados do evento (title, description, location, event_date, max_volunteers).
    * @returns {Promise<number>} Id do evento criado.
    */
-  async create({ title, description, location, event_date, max_volunteers }) {
-    const [result] = await pool.query(
-      `INSERT INTO events (title, description, location, event_date, max_volunteers)
-       VALUES (?, ?, ?, ?, ?)`,
-      [title, description, location, event_date, max_volunteers],
-    );
-    return result.insertId;
+  async create(data) {
+    const event = await prisma.event.create({ data: toPrisma(data) });
+    return event.id;
   },
 
   /**
-   * Atualiza um evento existente.
+   * Atualiza um evento.
    * @param {number} id - Id do evento.
-   * @param {Object} event - Novos dados (mesmos campos do create).
+   * @param {object} data - Novos dados do evento.
    * @returns {Promise<boolean>} true se algum registro foi alterado.
    */
-  async update(
-    id,
-    { title, description, location, event_date, max_volunteers },
-  ) {
-    const [result] = await pool.query(
-      `UPDATE events
-       SET title = ?, description = ?, location = ?, event_date = ?, max_volunteers = ?
-       WHERE id = ?`,
-      [title, description, location, event_date, max_volunteers, id],
-    );
-    return result.affectedRows > 0;
+  async update(id, data) {
+    const { count } = await prisma.event.updateMany({
+      where: { id },
+      data: toPrisma(data),
+    });
+    return count > 0;
   },
 
   /**
-   * Exclui um evento.
+   * Exclui um evento (as inscrições são removidas em cascata).
    * @param {number} id - Id do evento.
-   * @returns {Promise<boolean>} true se o evento foi excluído.
+   * @returns {Promise<boolean>} true se algum registro foi excluído.
    */
   async remove(id) {
-    const [result] = await pool.query('DELETE FROM events WHERE id = ?', [id]);
-    return result.affectedRows > 0;
+    const { count } = await prisma.event.deleteMany({ where: { id } });
+    return count > 0;
   },
 
   /**
-   * Conta quantos voluntários estão inscritos em um evento.
+   * Conta quantos voluntários estão inscritos no evento.
    * @param {number} eventId - Id do evento.
-   * @returns {Promise<number>} Quantidade de inscritos.
+   * @returns {Promise<number>} Total de inscrições.
    */
   async countRegistrations(eventId) {
-    const [rows] = await pool.query(
-      'SELECT COUNT(*) AS total FROM registrations WHERE event_id = ?',
-      [eventId],
-    );
-    return rows[0].total;
+    return prisma.registration.count({ where: { eventId } });
   },
 };
 

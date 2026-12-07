@@ -1,35 +1,27 @@
-const pool = require('../config/database');
+const prisma = require('../config/prisma');
 
 /**
- * Camada Model de usuários: acesso direto ao banco de dados.
+ * Camada Model de usuários: acesso ao banco via Prisma.
  */
 const userModel = {
   /**
    * Busca um usuário pelo e-mail.
    * @param {string} email - E-mail do usuário.
-   * @returns {Promise<Object|undefined>} O usuário, ou undefined se não existir.
+   * @returns {Promise<object|undefined>} Usuário (id, email, password, role), ou undefined se não existir.
    */
   async findByEmail(email) {
-    const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [
-      email,
-    ]);
-    return rows[0];
+    const user = await prisma.user.findUnique({ where: { email } });
+    return user ?? undefined;
   },
 
   /**
-   * Cria um novo usuário.
-   * @param {Object} user - Dados do usuário.
-   * @param {string} user.email - E-mail.
-   * @param {string} user.password - Senha já criptografada (hash).
-   * @param {string} user.role - Perfil ('admin' ou 'user').
+   * Cria um usuário.
+   * @param {{email: string, password: string, role: 'admin'|'user'}} data - Dados do usuário (senha já em hash).
    * @returns {Promise<number>} Id do usuário criado.
    */
   async create({ email, password, role }) {
-    const [result] = await pool.query(
-      'INSERT INTO users (email, password, role) VALUES (?, ?, ?)',
-      [email, password, role],
-    );
-    return result.insertId;
+    const user = await prisma.user.create({ data: { email, password, role } });
+    return user.id;
   },
 };
 

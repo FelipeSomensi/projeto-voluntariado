@@ -15,8 +15,14 @@ export default [
       'no-console': 'off',
     },
   },
+  {
+    files: ['tests/**/*.js'],
+    languageOptions: {
+      globals: globals.jest,
+    },
+  },
   prettier,
   {
-    ignores: ['node_modules/'],
+    ignores: ['node_modules/', 'generated/', 'coverage/'],
   },
 ];

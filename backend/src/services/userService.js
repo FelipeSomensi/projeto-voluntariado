@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const userModel = require('../models/userModel');
+const logger = require('../config/logger');
 const AppError = require('../utils/AppError');
 
 const SALT_ROUNDS = 10;
@@ -55,8 +56,11 @@ const userService = {
       user && (await bcrypt.compare(password, user.password));
 
     if (!passwordMatches) {
+      logger.warn('auth:login_failed', { email });
       throw new AppError('Credenciais inválidas', 401);
     }
+
+    logger.info('auth:login_success', { email: user.email, role: user.role });
 
     const token = jwt.sign(
       { email: user.email, role: user.role },

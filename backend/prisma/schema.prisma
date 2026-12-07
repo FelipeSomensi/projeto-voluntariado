@@ -1,0 +1,61 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  moduleFormat        = "esm"
+  generatedFileExtension = "mts"
+  importFileExtension = "mts"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  admin
+  user
+}
+
+model User {
+  id       Int    @id @default(autoincrement())
+  email    String @unique @db.VarChar(150)
+  password String @db.VarChar(255)
+  role     Role   @default(user)
+
+  @@map("users")
+}
+
+model Volunteer {
+  id            Int            @id @default(autoincrement())
+  name          String         @db.VarChar(120)
+  email         String         @unique @db.VarChar(150)
+  phone         String?        @db.VarChar(20)
+  createdAt     DateTime?      @default(now()) @map("created_at")
+  registrations Registration[]
+
+  @@map("volunteers")
+}
+
+model Event {
+  id            Int            @id @default(autoincrement())
+  title         String         @db.VarChar(150)
+  description   String?        @db.Text
+  location      String         @db.VarChar(150)
+  eventDate     DateTime       @map("event_date") @db.Date
+  maxVolunteers Int            @default(10) @map("max_volunteers")
+  createdAt     DateTime?      @default(now()) @map("created_at")
+  registrations Registration[]
+
+  @@map("events")
+}
+
+model Registration {
+  id           Int       @id @default(autoincrement())
+  volunteerId  Int       @map("volunteer_id")
+  eventId      Int       @map("event_id")
+  registeredAt DateTime? @default(now()) @map("registered_at")
+  volunteer    Volunteer @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+  event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([volunteerId, eventId])
+  @@map("registrations")
+}
